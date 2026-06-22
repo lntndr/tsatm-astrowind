@@ -10,7 +10,7 @@ _Ultimo aggiornamento_: 21 ottobre 2024
 La presente informativa è redatta in conformità con il Regolamento (UE) 2016/679 (GDPR) e descrive le modalità di raccolta, utilizzo e protezione dei dati personali raccolti attraverso il nostro sito web e i moduli in esso presenti. Ti invitiamo a leggere attentamente questa informativa per comprendere come trattiamo i tuoi dati personali.
 
 ### **1. Titolare del Trattamento**
-Il titolare del trattamento dei dati personali raccolti attraverso questo sito è IDA ETS, con sede legale in Via Filanda 22, 16041 Borzonasca (GE). Puoi contattarci per qualsiasi questione relativa alla protezione dei tuoi dati personali all'indirizzo email: education@idafotografia.com.
+Il titolare del trattamento dei dati personali raccolti attraverso questo sito è IDA, con sede legale in Via Filanda 22, 16041 Borzonasca (GE). Puoi contattarci per qualsiasi questione relativa alla protezione dei tuoi dati personali all'indirizzo email: education@idafotografia.com.
 
 ### **2. Assenza di cookie**
 Il nostro sito web **non utilizza cookie** per tracciare l'attività degli utenti o raccogliere informazioni personali. Non vengono utilizzati cookie di profilazione, tecnici, analitici o di terze parti.

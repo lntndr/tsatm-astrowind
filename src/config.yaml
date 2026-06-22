@@ -27,7 +27,7 @@ metadata:
         width: 1080
         height: 1080
         alt: 'The Soul and The Machine - Corso di fotografia'
-        type: 'image/jpeg'
+        type: 'image/webp'
     type: website
   twitter:
     handle: 
