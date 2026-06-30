@@ -1,6 +1,6 @@
 ---
 import Button from '~/components/ui/Button.astro';
-import { Image } from 'astro:assets';
+import { Picture } from 'astro:assets';
 import type { Hero as Props } from '~/types';
 
 // Import the slideshow config
@@ -31,7 +31,7 @@ const imageDuration = slideshow.duration || 3000;
 
 const imageModules = import.meta.glob('/src/assets/images/**/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG,WEBP}', { eager: false });
 
-let processedImages = [];
+const processedImages = [];
 
 if (slideshowImagesConfig) {
   for (const config of slideshowImagesConfig) {
@@ -102,9 +102,10 @@ const scriptData = {
 <section
   class="relative w-full overflow-hidden not-prose select-none"
   id={baseId}
-  role="img"
+  role="region"
+  aria-roledescription="carousel"
   aria-label={`Image slideshow with ${validImages.length} slides`}
-  style={`--xfade-ms:${crossfadeMs}ms; --header-h: 0px;`}
+  style={`--xfade-ms:${crossfadeMs}ms;`}
   tabindex="0"
 >
   <!-- Accessibility: Live region for slide announcements -->
@@ -120,20 +121,29 @@ const scriptData = {
     <p>Use arrow keys to navigate slides, spacebar to pause or resume slideshow</p>
   </div>
 
-  <!-- Image container -->
+  <!-- Image container.
+       Every slide renders up-front as a stacked, absolutely-positioned
+       <picture>. They all sit inside the initial viewport, so loading="lazy"
+       does NOT meaningfully defer them — the browser fetches each slide (one
+       negotiated format apiece) on load. That is intentional: slide 1 is the
+       LCP image (eager / fetchpriority=high) and the rest load behind it at low
+       priority, so LCP is unaffected, and pre-fetching keeps the crossfades
+       smooth given every slide is shown within ~seconds. If total transfer ever
+       outweighs crossfade smoothness, switch to an on-demand src/srcset swap
+       (render only the first 1–2 slides, hydrate the rest from data-attrs). -->
   <div class="absolute top-0 left-0 w-full h-full">
     {validImages.map((img, index) => (
-      <Image
+      <Picture
         src={img.src}
         alt=""                         /* Keep empty - slideshow is decorative, content is in overlay */
         aria-hidden="true"
         class={`absolute top-0 left-0 w-full h-full object-cover slideshow-image ${index === 0 ? 'active' : ''}`}
-        preload={index === 0}
         loading={index === 0 ? 'eager' : 'lazy'}
         fetchpriority={index === 0 ? 'high' : 'low'}
         widths={imageWidths}
         sizes={imageSizes}
-        format="avif"
+        formats={['avif', 'webp']}
+        fallbackFormat="jpg"
         quality="30"
         data-slide-index={index}
       />
@@ -217,6 +227,10 @@ const scriptData = {
   section {
     height: 100vh;
     height: 100dvh;
+    /* Dark base so that before the first slide image decodes on initial load,
+       the 50% black content overlay renders over black instead of the white
+       page — avoids a grey field flashing in. */
+    background-color: #000;
   }
   
   section.header-calculated {
@@ -244,6 +258,7 @@ const scriptData = {
   
   .caption-overlay {
     max-width: 90%;
+    -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
   }
   
@@ -268,6 +283,7 @@ const scriptData = {
   const { imageDuration, baseId, crossfadeMs, imageCaptions, imageAlts, totalImages } = scriptData;
   
   // State management
+  let initialized = false;
   let currentImageIndex = 0;
   let timer;
   let running = false;
@@ -554,11 +570,14 @@ const scriptData = {
     };
 
     const handleKeyUp = (e) => {
+      // Only act on (and preventDefault) keys this widget actually captured on
+      // keydown — the *Pressed flags are only set after the keydown focus guard,
+      // so this avoids swallowing Space/Arrow keyups elsewhere on the page.
       switch (e.key) {
         case ' ':
         case 'Spacebar':
-          e.preventDefault();
           if (spacePressed) {
+            e.preventDefault();
             spacePressed = false;
             resumeSlideshow();
           }
@@ -567,8 +586,8 @@ const scriptData = {
         case 'ArrowUp':
         case 'ArrowRight':
         case 'ArrowDown':
-          e.preventDefault();
           if (arrowPressed) {
+            e.preventDefault();
             arrowPressed = false;
             resumeSlideshow();
           }
@@ -720,8 +739,10 @@ const scriptData = {
       }
     }
 
-    // Observe header changes
-    if (cachedHeader && cachedHeader !== window && window.ResizeObserver) {
+    // Observe header changes. Guard on `instanceof Element` so we never call
+    // observe() on the plain-object fallback used when no <header> exists
+    // (ResizeObserver/MutationObserver throw on non-Element arguments).
+    if (cachedHeader instanceof Element && window.ResizeObserver) {
       resizeObserver = new ResizeObserver(debouncedUpdate);
       resizeObserver.observe(cachedHeader);
     }
@@ -732,8 +753,8 @@ const scriptData = {
       window.removeEventListener('resize', debouncedUpdate);
     });
 
-    // Header attribute changes
-    if (cachedHeader && cachedHeader !== window && window.MutationObserver) {
+    // Header attribute changes (same Element guard as above).
+    if (cachedHeader instanceof Element && window.MutationObserver) {
       mutationObserver = new MutationObserver(debouncedUpdate);
       mutationObserver.observe(cachedHeader, {
         attributes: true,
@@ -842,6 +863,9 @@ const scriptData = {
     cachedCaptionElement = null;
     cachedAnnouncerElement = null;
     cachedHeader = null;
+
+    // Allow a fresh init() if this page is swapped back in via View Transitions.
+    initialized = false;
   }
 
   // Listen for reduced motion preference changes
@@ -867,8 +891,10 @@ const scriptData = {
   }
 
   function init() {
+    if (initialized) return;
     const images = getImages();
     if (images.length === 0) return;
+    initialized = true;
 
     // Initialize first slide
     currentImageIndex = 0;
@@ -893,16 +919,27 @@ const scriptData = {
     
     // Start height observation immediately
     observeHeaderOffset();
-    
-    // Setup cleanup on page unload
-    window.addEventListener('pagehide', cleanup, { once: true });
-    window.addEventListener('beforeunload', cleanup, { once: true });
   }
 
-  // Initialize when DOM is ready
+  // (Re)initialise on this page load. The layout uses Astro <ViewTransitions>,
+  // and this inline (define:vars) script re-executes when the page is swapped
+  // back in, so calling init() directly here covers return navigations. The
+  // `initialized` guard keeps it idempotent if init() also runs via the
+  // DOMContentLoaded path below.
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init, { once: true });
   } else {
     init();
   }
+
+  // Tear down before View Transitions swaps this page out — otherwise the
+  // auto-advance timer, the IntersectionObserver/ResizeObserver/MutationObserver
+  // instances, and the document-level keydown/keyup listeners would leak onto
+  // the next page (the stray keyup handler also preventDefaults Space/Arrow keys
+  // site-wide). Re-registered each load via { once: true }.
+  document.addEventListener('astro:before-swap', cleanup, { once: true });
+
+  // Fallback for full-page navigations and tab close; View Transitions does not
+  // fire these on client-side swaps.
+  window.addEventListener('pagehide', cleanup, { once: true });
 </script>

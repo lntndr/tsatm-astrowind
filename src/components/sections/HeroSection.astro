@@ -10,7 +10,9 @@ import { slideshowImages } from '~/assets/images/slideshow/config';
   slideshow={{
     images: slideshowImages,
     folder: 'slideshow',
-    duration: 500
+    // 668ms ≈ 1.5 slide changes/sec — 2× the WCAG 2.3.1 floor (334ms / 3 flashes
+    // per second) for a comfortable margin under the general flash threshold.
+    duration: 668
   }}
 >
   <Fragment slot="subtitle">
