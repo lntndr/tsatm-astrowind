@@ -132,10 +132,14 @@ const scriptData = {
        outweighs crossfade smoothness, switch to an on-demand src/srcset swap
        (render only the first 1–2 slides, hydrate the rest from data-attrs). -->
   <div class="absolute top-0 left-0 w-full h-full">
-    {validImages.map((img, index) => (
+    {validImages.map((img, index) => {
+      // alt stays empty and aria-hidden is set: the slideshow is decorative,
+      // the meaningful content lives in the overlay and the live region
+      // announces slide changes.
+      return (
       <Picture
         src={img.src}
-        alt=""                         /* Keep empty - slideshow is decorative, content is in overlay */
+        alt=""
         aria-hidden="true"
         class={`absolute top-0 left-0 w-full h-full object-cover slideshow-image ${index === 0 ? 'active' : ''}`}
         loading={index === 0 ? 'eager' : 'lazy'}
@@ -147,7 +151,8 @@ const scriptData = {
         quality="30"
         data-slide-index={index}
       />
-    ))}
+      );
+    })}
   </div>
 
   <!-- Combined caption and counter overlay -->
